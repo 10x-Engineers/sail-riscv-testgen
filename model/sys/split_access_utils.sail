@@ -12,11 +12,23 @@
 //
 //   is_aligned_addr - checks for alignment of a physical or virtual address
 
-function is_aligned_paddr(Physaddr(addr) : physaddr, width : nat1) -> bool =
+// Destructured in the body rather than the parameter list (`let Physaddr(addr)
+// = pa` instead of `Physaddr(addr) : physaddr`): a compound/destructuring
+// pattern directly in a parameter position needs the same kind of Sail-
+// generated synthetic "outer" binding as a `_`-bound tuple parameter, which
+// isla-sail's Jib output can name inconsistently between the parameter
+// declaration and its use (see PROGRESS.md / callbacks.sail for the same
+// issue and root-cause investigation). Destructuring via an explicit `let`
+// in the body avoids any pattern appearing in the parameter list at all.
+function is_aligned_paddr(pa : physaddr, width : nat1) -> bool = {
+  let Physaddr(addr) = pa;
   unsigned(addr) % width == 0
+}
 
-function is_aligned_vaddr(Virtaddr(addr) : virtaddr, width : nat1) -> bool =
+function is_aligned_vaddr(va : virtaddr, width : nat1) -> bool = {
+  let Virtaddr(addr) = va;
   unsigned(addr) % width == 0
+}
 
 overload is_aligned_addr = {is_aligned_paddr, is_aligned_vaddr}
 

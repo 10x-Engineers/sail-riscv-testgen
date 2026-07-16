@@ -14,13 +14,21 @@ val fetch_callback = pure {cpp: "fetch_callback"} : forall 'n, 'n in {16, 32}. (
 function fetch_callback(_) = ()
 
 val mem_write_callback = pure {cpp: "mem_write_callback"} : forall 'n, 0 < 'n <= max_mem_access . (/* access type */ string, /* addr */ physaddrbits, /* width */ int('n), /* value */ bits(8 * 'n)) -> unit
-function mem_write_callback(_) = ()
+// Named-but-unused parameters, not a single tuple-wildcard `_`: isla-sail
+// mis-compiles the synthetic "mark unused tuple fields as used" code Sail
+// generates for `_` bound to a >=2-element tuple parameter (the function's
+// declared parameter and the variable referenced in that synthetic code end
+// up as two different, inconsistently-named identifiers in the Jib IR,
+// producing a VariableNotFound at symbolic-execution time). Every default
+// callback stub below with >=2 parameters needs this workaround; single-
+// parameter callbacks (no tuple to synthesize) are unaffected.
+function mem_write_callback(_access_type, _addr, _width, _value) = ()
 
 val mem_read_callback = pure {cpp: "mem_read_callback"} : forall 'n, 0 < 'n <= max_mem_access . (/* access type */ string, /* addr */ physaddrbits, /* width */ int('n), /* value */ bits(8 * 'n)) -> unit
-function mem_read_callback(_) = ()
+function mem_read_callback(_access_type, _addr, _width, _value) = ()
 
 val mem_exception_callback = pure {cpp: "mem_exception_callback"} : (/* addr */ physaddrbits, /* exception code */ exc_code) -> unit
-function mem_exception_callback(_) = ()
+function mem_exception_callback(_addr, _exc_code) = ()
 
 /// Called at the end of every step when PC is advanced to the next
 /// instruction. This includes taken branches. It is not called when
@@ -29,13 +37,13 @@ val pc_write_callback = pure {cpp: "pc_write_callback"} : (/* new_pc */ xlenbits
 function pc_write_callback(_) = ()
 
 val xreg_full_write_callback = pure {cpp: "xreg_full_write_callback"} : (string, regidx, xlenbits) -> unit
-function xreg_full_write_callback(_) = ()
+function xreg_full_write_callback(_name, _reg, _value) = ()
 
 val csr_full_write_callback = pure {cpp: "csr_full_write_callback"} : (string, csreg, xlenbits) -> unit
-function csr_full_write_callback(_) = ()
+function csr_full_write_callback(_name, _csr, _value) = ()
 
 val csr_full_read_callback = pure {cpp: "csr_full_read_callback"} : (string, csreg, xlenbits) -> unit
-function csr_full_read_callback(_) = ()
+function csr_full_read_callback(_name, _csr, _value) = ()
 
 /// Called when control flow is redirected from just executing the next instruction.
 /// This includes:
@@ -54,7 +62,7 @@ function redirect_callback(_) = ()
 /// Called on interrupts and exceptions. The exc_code does not include the 'interrupt' bit which is
 /// in a separate bool.
 val trap_callback = pure {cpp: "trap_callback"} : (/* is_interrupt */ bool, /* interrupt/exception cause */ exc_code) -> unit
-function trap_callback(_) = ()
+function trap_callback(_is_interrupt, _exc_code) = ()
 
 /// Called on xrets (mret <=> true, sret <=> false).
 val xret_callback = pure {cpp: "xret_callback"} : (/* is_mret */ bool) -> unit

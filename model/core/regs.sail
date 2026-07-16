@@ -148,7 +148,10 @@ register x29 : regtype
 register x30 : regtype
 register x31 : regtype
 
-function rX (Regno(r) : regno) -> xlenbits = {
+// Destructured in the body, not the parameter list: see split_access_utils.sail
+// (is_aligned_paddr/is_aligned_vaddr) for why.
+function rX (rno : regno) -> xlenbits = {
+  let Regno(r) = rno;
   let v : regtype =
     match r {
       0 => zero_reg,
@@ -187,7 +190,8 @@ function rX (Regno(r) : regno) -> xlenbits = {
   regval_from_reg(v)
 }
 
-function wX (Regno(r) : regno, in_v : xlenbits) -> unit = {
+function wX (rno : regno, in_v : xlenbits) -> unit = {
+  let Regno(r) = rno;
   let v = regval_into_reg(in_v);
   match r {
     0  => (),
@@ -226,9 +230,10 @@ function wX (Regno(r) : regno, in_v : xlenbits) -> unit = {
   if r != 0 then xreg_write_callback(Regidx(to_bits(r)), in_v)
 }
 
-function rX_bits(Regidx(i) : regidx) -> xlenbits = rX(Regno(unsigned(i)))
+function rX_bits(ri : regidx) -> xlenbits = { let Regidx(i) = ri; rX(Regno(unsigned(i))) }
 
-function wX_bits(Regidx(i) : regidx, data : xlenbits) -> unit = {
+function wX_bits(ri : regidx, data : xlenbits) -> unit = {
+  let Regidx(i) = ri;
   wX(Regno(unsigned(i))) = data
 }
 

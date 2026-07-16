@@ -567,7 +567,15 @@ mops {
 postlude {
   after extensions, mops, core
 
-  requires prelude, core, sys, exceptions, Smcntrpmf, pmp, Zicfilp_regs, Zicfilp_insts
+  // FD_core, V_core, Zkr, Sscofpmf, Sstc, Zicfiss_regs, Zicntr, Ssqosid,
+  // Stateen_csrs added because is_CSR_accessible/write_CSR/
+  // is_CSR_exception_virtual are now consolidated plain functions in
+  // postlude/csr_end.sail (see csr_begin.sail) rather than scattered clauses
+  // defined locally in each of these modules, so postlude needs to see them
+  // all directly.
+  requires prelude, core, sys, exceptions, Smcntrpmf, pmp, Zicfilp_regs, Zicfilp_insts,
+    FD_core, V_core, Zkr, Sscofpmf, Sstc, Zicfiss_regs, Zicntr, Ssqosid, Stateen_csrs,
+    Stateen_regs, Zihpm
 
   files
     postlude/insts_end.sail,

@@ -9,7 +9,10 @@
 mapping clause csr_name_map = 0x14D  <-> "stimecmp"
 mapping clause csr_name_map = 0x15D  <-> "stimecmph"
 
-private function is_stimecmp_accessible(priv : Privilege) -> bool =
+// Not private: called from is_CSR_accessible in postlude/csr_end.sail now
+// that it's a consolidated plain function rather than a scattered clause
+// defined locally in this module (see csr_begin.sail).
+function is_stimecmp_accessible(priv : Privilege) -> bool =
   currentlyEnabled(Ext_S) & currentlyEnabled(Ext_Sstc) &
   (match priv {
     Machine           => true,
@@ -20,11 +23,5 @@ private function is_stimecmp_accessible(priv : Privilege) -> bool =
     VirtualUser       => false,
   })
 
-function clause is_CSR_accessible(0x14D, priv, _) = is_stimecmp_accessible(priv)
-function clause is_CSR_accessible(0x15D, priv, _) = is_stimecmp_accessible(priv) & xlen == 32
 
-function clause read_CSR(0x14D) = stimecmp[xlen - 1 .. 0]
-function clause read_CSR(0x15D if xlen == 32) = stimecmp[63 .. 32]
 
-function clause write_CSR(0x14D, value) = { stimecmp[(xlen - 1) .. 0] = value; Ok(stimecmp[xlen - 1 .. 0]) }
-function clause write_CSR((0x15D, value) if xlen == 32) = { stimecmp[63 .. 32] = value; Ok(stimecmp[63 .. 32]) }

@@ -9,20 +9,20 @@
 newtype vregidx = Vregidx : bits(5)
 newtype vregno = Vregno : range(0, 31)
 
-function vregidx_to_vregno (Vregidx(b) : vregidx) -> vregno = Vregno(unsigned(b))
-function vregno_to_vregidx (Vregno(b) : vregno) -> vregidx = Vregidx(to_bits(5, b))
+function vregidx_to_vregno (vi : vregidx) -> vregno = { let Vregidx(b) = vi; Vregno(unsigned(b)) }
+function vregno_to_vregidx (vn : vregno) -> vregidx = { let Vregno(b) = vn; Vregidx(to_bits(5, b)) }
 
-function vregidx_offset(Vregidx(r) : vregidx, o : bits(5)) -> vregidx = Vregidx(r + o)
-function vregidx_offset_range(Vregidx(r) : vregidx, o : range(0, 31)) -> vregidx = Vregidx(r + o)
+function vregidx_offset(vi : vregidx, o : bits(5)) -> vregidx = { let Vregidx(r) = vi; Vregidx(r + o) }
+function vregidx_offset_range(vi : vregidx, o : range(0, 31)) -> vregidx = { let Vregidx(r) = vi; Vregidx(r + o) }
 
 overload operator + = { vregidx_offset, vregidx_offset_range }
 
-function vregidx_bits (Vregidx(b) : vregidx) -> bits(5) = b
+function vregidx_bits (vi : vregidx) -> bits(5) = { let Vregidx(b) = vi; b }
 
 mapping encdec_vreg : vregidx <-> bits(5) = { Vregidx(r) <-> r }
 
 val vreg_write_callback = pure {cpp: "vreg_write_callback"} : (vregidx, vlenbits) -> unit
-function vreg_write_callback(_) = ()
+function vreg_write_callback(_vi, _value) = ()
 
 let zvreg : vregidx = Vregidx(0b00000) // v0, zero register
 
@@ -97,7 +97,8 @@ mapping vreg_name_raw : bits(5) <-> string = {
 
 mapping vreg_name : vregidx <-> string = { Vregidx(i) <-> vreg_name_raw(i) }
 
-function rV (Vregno(r) : vregno) -> vlenbits = {
+function rV (rno : vregno) -> vlenbits = {
+  let Vregno(r) = rno;
   match r {
     0 => vr0,
     1 => vr1,
@@ -141,7 +142,8 @@ function dirty_v_context() -> unit = {
   long_csr_write_callback("mstatus", "mstatush", mstatus.bits);
 }
 
-function wV (Vregno(r) : vregno, v : vlenbits) -> unit = {
+function wV (rno : vregno, v : vlenbits) -> unit = {
+  let Vregno(r) = rno;
   match r {
     0 => vr0 = v,
     1 => vr1 = v,
@@ -307,29 +309,8 @@ mapping clause csr_name_map = 0xC20  <-> "vl"
 mapping clause csr_name_map = 0xC21  <-> "vtype"
 mapping clause csr_name_map = 0xC22  <-> "vlenb"
 
-function clause is_CSR_accessible(0x008, _, _) = currentlyEnabled(Ext_Zve32x) // vstart
-function clause is_CSR_accessible(0x009, _, _) = currentlyEnabled(Ext_Zve32x) // vxsat
-function clause is_CSR_accessible(0x00A, _, _) = currentlyEnabled(Ext_Zve32x) // vxrm
-function clause is_CSR_accessible(0x00F, _, _) = currentlyEnabled(Ext_Zve32x) // vcsr
-function clause is_CSR_accessible(0xC20, _, _) = currentlyEnabled(Ext_Zve32x) // vl
-function clause is_CSR_accessible(0xC21, _, _) = currentlyEnabled(Ext_Zve32x) // vtype
-function clause is_CSR_accessible(0xC22, _, _) = currentlyEnabled(Ext_Zve32x) // vlenb
 
-function clause is_CSR_exception_virtual(0x008, _, _) = false // vstart
-function clause is_CSR_exception_virtual(0x009, _, _) = false // vxsat
-function clause is_CSR_exception_virtual(0x00A, _, _) = false // vxrm
-function clause is_CSR_exception_virtual(0x00F, _, _) = false // vcsr
-function clause is_CSR_exception_virtual(0xC20, _, _) = false // vl
-function clause is_CSR_exception_virtual(0xC21, _, _) = false // vtype
-function clause is_CSR_exception_virtual(0xC22, _, _) = false // vlenb
 
-function clause read_CSR(0x008) = vstart
-function clause read_CSR(0x009) = zero_extend(vcsr[vxsat])
-function clause read_CSR(0x00A) = zero_extend(vcsr[vxrm])
-function clause read_CSR(0x00F) = zero_extend(vcsr.bits)
-function clause read_CSR(0xC20) = vl
-function clause read_CSR(0xC21) = vtype.bits
-function clause read_CSR(0xC22) = VLENB
 
 // Note: The spec recommends trapping if vstart is out of bounds but the
 // current implementation does not yet do that.
@@ -340,7 +321,7 @@ function set_vstart(value : bits(16)) -> unit = {
   csr_write_callback("vstart", vstart);
 }
 
-private function write_vcsr(vxrm_val : bits(2), vxsat_val : bits(1)) -> unit = {
+function write_vcsr(vxrm_val : bits(2), vxsat_val : bits(1)) -> unit = {
   vcsr[vxrm]  = vxrm_val; // Note: frm can be an illegal value, 101, 110, 111
   vcsr[vxsat] = vxsat_val;
   dirty_v_context()
@@ -355,7 +336,3 @@ function write_vxsat(vxsat_val: bits(1)) -> unit = {
   csr_write_callback("vcsr", zero_extend(vcsr.bits));
 }
 
-function clause write_CSR(0x008, value) = { set_vstart(value[15 .. 0]); Ok(vstart) }
-function clause write_CSR(0x009, value) = { write_vcsr (vcsr[vxrm], value[0 .. 0]); Ok(zero_extend(vcsr[vxsat])) }
-function clause write_CSR(0x00A, value) = { write_vcsr (value[1 .. 0], vcsr[vxsat]); Ok(zero_extend(vcsr[vxrm])) }
-function clause write_CSR(0x00F, value) = { write_vcsr (value [2 .. 1], value [0 .. 0]); Ok(zero_extend(vcsr.bits)) }

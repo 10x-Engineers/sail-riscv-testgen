@@ -20,7 +20,8 @@ let htif_tohost_size = 8
 // This is called externally. bits(64) is used because it's easier to deal with from C.
 function enable_htif(tohost_addr : bits(64)) -> unit = htif_tohost_base = Some(trunc(tohost_addr))
 
-private function within_clint forall 'n, 0 < 'n <= max_mem_access . (Physaddr(addr) : physaddr, width : int('n)) -> bool = {
+private function within_clint forall 'n, 0 < 'n <= max_mem_access . (pa : physaddr, width : int('n)) -> bool = {
+  let Physaddr(addr) = pa;
   if not(plat_have_clint) then return false;
 
   // To avoid overflow issues when physical memory extends to the end
@@ -33,7 +34,8 @@ private function within_clint forall 'n, 0 < 'n <= max_mem_access . (Physaddr(ad
   & (addr_int + sizeof('n)) <= (clint_base_int + clint_size_int)
 }
 
-private function within_sig forall 'n, 0 < 'n <= max_mem_access . (Physaddr(addr) : physaddr, width : int('n)) -> bool = {
+private function within_sig forall 'n, 0 < 'n <= max_mem_access . (pa : physaddr, width : int('n)) -> bool = {
+  let Physaddr(addr) = pa;
   if not(plat_have_sig) then return false;
 
   let addr_int = unsigned(addr);
@@ -43,11 +45,13 @@ private function within_sig forall 'n, 0 < 'n <= max_mem_access . (Physaddr(addr
   & (addr_int + sizeof('n)) <= (sig_base_int + sig_size_int)
 }
 
-private function within_htif_writable forall 'n, 0 < 'n <= max_mem_access . (Physaddr(addr) : physaddr, width : int('n)) -> bool =
+private function within_htif_writable forall 'n, 0 < 'n <= max_mem_access . (pa : physaddr, width : int('n)) -> bool = {
+  let Physaddr(addr) = pa;
   match htif_tohost_base {
     None() => false,
     Some(base) => (addr <_u base + htif_tohost_size) & (addr + width >_u base)
   }
+}
 
 private function within_htif_readable forall 'n, 0 < 'n <= max_mem_access . (addr : physaddr, width : int('n)) -> bool =
   within_htif_writable(addr, width)
@@ -82,7 +86,8 @@ let MTIME_BASE       : physaddrbits = zero_extend(0x0bff8)
 let MTIME_BASE_HI    : physaddrbits = zero_extend(0x0bffc)
 
 private val clint_load : forall 'n, 'n > 0. (MemoryAccessType(mem_payload), physaddr, int('n)) -> MemoryOpResult(bits(8 * 'n))
-function clint_load(access, Physaddr(addr), width) = {
+function clint_load(access, pa, width) = {
+  let Physaddr(addr) = pa;
   let addr = addr - plat_clint_base;
   // FIXME: For now, only allow exact aligned access.
   if addr == MSIP_BASE & ('n == 8 | 'n == 4)
@@ -151,7 +156,8 @@ private function clint_dispatch(mip_was_written : bool) -> unit = {
 }
 
 private val clint_store: forall 'n, 'n > 0. (physaddr, int('n), bits(8 * 'n)) -> MemoryOpResult(bool)
-function clint_store(Physaddr(addr), width, data) = {
+function clint_store(pa, width, data) = {
+  let Physaddr(addr) = pa;
   let addr = addr - plat_clint_base;
   if addr == MSIP_BASE & ('n == 8 | 'n == 4) then {
     if   get_config_print_clint()
@@ -259,7 +265,8 @@ private function reset_htif () -> unit = {
 // dispatched the address.
 
 private val htif_load : forall 'n, 0 < 'n <= max_mem_access . (MemoryAccessType(mem_payload), physaddr, int('n)) -> MemoryOpResult(bits(8 * 'n))
-function htif_load(access, Physaddr(paddr), width) = {
+function htif_load(access, pa, width) = {
+  let Physaddr(paddr) = pa;
   if   get_config_print_htif()
   then print_log("htif[" ^ hex_bits_str(paddr) ^ "] -> " ^ bits_str(htif_tohost));
 
@@ -279,7 +286,8 @@ function htif_load(access, Physaddr(paddr), width) = {
 }
 
 private val htif_store : forall 'n, 0 < 'n <= max_mem_access . (physaddr, int('n), bits(8 * 'n)) -> MemoryOpResult(bool)
-function htif_store(Physaddr(paddr), width, data) = {
+function htif_store(pa, width, data) = {
+  let Physaddr(paddr) = pa;
   if   get_config_print_htif()
   then print_log("htif[" ^ hex_bits_str(paddr) ^ "] <- " ^ bits_str(data));
 

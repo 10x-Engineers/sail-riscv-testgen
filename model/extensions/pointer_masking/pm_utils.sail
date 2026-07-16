@@ -38,7 +38,7 @@ function get_pmlen(access : MemoryAccessType(mem_payload), eff_privilege : Privi
 }
 
 // Transforms a virtual address by sign-extending the relevant upper bits.
-function pm_transform_VA(Virtaddr(effective_address) : virtaddr, pmlen : {0, 7, 16}) -> virtaddr = Virtaddr(sign_extend(effective_address[xlen - pmlen - 1 .. 0]))
+function pm_transform_VA(va : virtaddr, pmlen : {0, 7, 16}) -> virtaddr = { let Virtaddr(effective_address) = va; Virtaddr(sign_extend(effective_address[xlen - pmlen - 1 .. 0])) }
 
 // Transforms a physical address by zero-extending the relevant upper bits.
-function pm_transform_PA(Virtaddr(effective_address) : virtaddr, pmlen : {0, 7, 16}) -> virtaddr = Virtaddr(zero_extend(effective_address[xlen - pmlen - 1 .. 0]))
+function pm_transform_PA(va : virtaddr, pmlen : {0, 7, 16}) -> virtaddr = { let Virtaddr(effective_address) = va; Virtaddr(zero_extend(effective_address[xlen - pmlen - 1 .. 0])) }

@@ -68,13 +68,16 @@ private function pmpRangeMatch(
   then    PMP_Match
   else    PMP_PartialMatch
 
+// Destructured in the body, not the parameter list: see split_access_utils.sail
+// (is_aligned_paddr/is_aligned_vaddr) for why.
 private function pmpMatchAddr(
-  Physaddr(addr) : physaddr,
+  pa : physaddr,
   width : xlenbits,
   ent : Pmpcfg_ent,
   pmpaddr : xlenbits,
   prev_pmpaddr : xlenbits,
 ) -> pmpAddrMatch = {
+  let Physaddr(addr) = pa;
   let addr = unsigned(addr);
   let width = unsigned(width);
   match pmpAddrMatchType_encdec(ent[A]) {
@@ -150,7 +153,17 @@ function pmpCheck forall 'n, 0 < 'n <= max_mem_access . (
 function reset_pmp() -> unit = {
   foreach (i from 0 to 63) {
     // On reset the PMP register's A and L bits are set to 0 unless the platform
-    // mandates a different value.
-    pmpcfg_n[i] = [pmpcfg_n[i] with A = pmpAddrMatchType_encdec(OFF), L = 0b0];
+    // mandates a different value. Previously this used a `with`-update on the
+    // existing pmpcfg_n[i] (`[pmpcfg_n[i] with A = ..., L = 0b0]`), which only
+    // concretizes those two fields — X/W/R stay whatever pmpcfg_n[i] was
+    // before (symbolic, since pmpcfg_n has no default initializer). Reading
+    // `.bits` off a vector-of-bitfield-struct register in that
+    // partially-concretized state hits a real isla-lib execution gap
+    // (smt_value called on a raw Val::Struct instead of a projected
+    // symbolic bitvector — see PMP_PLAN.md). Constructing a fully concrete
+    // Pmpcfg_ent from scratch (all fields, not just A/L) sidesteps it
+    // entirely, and is equally correct: every field is architecturally 0 at
+    // reset for a from-scratch boot, not just A/L.
+    pmpcfg_n[i] = [Mk_Pmpcfg_ent(zeros()) with A = pmpAddrMatchType_encdec(OFF), L = 0b0];
   };
 }

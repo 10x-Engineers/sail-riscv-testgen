@@ -15,11 +15,13 @@ let physaddrbits_len = sizeof(physaddrbits_len)
 newtype physaddr = Physaddr : physaddrbits
 newtype virtaddr = Virtaddr : xlenbits
 
-function bits_of_physaddr(Physaddr(paddr) : physaddr) -> physaddrbits = paddr
+// Destructured in the body, not the parameter list: see split_access_utils.sail
+// (is_aligned_paddr/is_aligned_vaddr) for why.
+function bits_of_physaddr(pa : physaddr) -> physaddrbits = { let Physaddr(paddr) = pa; paddr }
 
-function bits_of_virtaddr(Virtaddr(vaddr) : virtaddr) -> xlenbits = vaddr
+function bits_of_virtaddr(va : virtaddr) -> xlenbits = { let Virtaddr(vaddr) = va; vaddr }
 
-function sub_virtaddr_xlenbits(Virtaddr(addr) : virtaddr, offset : xlenbits) -> virtaddr = Virtaddr(addr - offset)
+function sub_virtaddr_xlenbits(va : virtaddr, offset : xlenbits) -> virtaddr = { let Virtaddr(addr) = va; Virtaddr(addr - offset) }
 
 overload operator - = { sub_virtaddr_xlenbits }
 

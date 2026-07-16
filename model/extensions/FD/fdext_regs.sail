@@ -58,21 +58,23 @@ newtype fregno = Fregno : range(0, 31)
 // identifiers in RVC floating-point instructions
 newtype cfregidx = Cfregidx : bits(3)
 
-function fregidx_bits(Fregidx(r) : fregidx) -> bits(5) = r
+function fregidx_bits(fi : fregidx) -> bits(5) = { let Fregidx(r) = fi; r }
 
-function cfregidx_to_fregidx (Cfregidx(b) : cfregidx) -> fregidx = Fregidx(0b01 @ b)
+function cfregidx_to_fregidx (cfi : cfregidx) -> fregidx = { let Cfregidx(b) = cfi; Fregidx(0b01 @ b) }
 
 mapping encdec_cfreg : cfregidx <-> bits(3) = { Cfregidx(r) <-> r }
 
 // TODO: This is not quite right for having both Zfinx and E, but at least it
 // marks the places we need to consider it
-function fregidx_to_regidx (Fregidx(b) : fregidx) -> regidx =
+function fregidx_to_regidx (fi : fregidx) -> regidx = {
+  let Fregidx(b) = fi;
   Regidx(trunc(b))
+}
 
 mapping encdec_freg : fregidx <-> bits(5) = { Fregidx(r) <-> r }
 
 val freg_write_callback = pure {cpp: "freg_write_callback"} : (fregidx, flenbits) -> unit
-function freg_write_callback(_) = ()
+function freg_write_callback(_fi, _value) = ()
 
 register f0  : fregtype
 register f1  : fregtype
@@ -119,7 +121,8 @@ function dirty_fd_context_if_present() -> unit = {
   if hartSupports(Ext_F) then dirty_fd_context()
 }
 
-function rF (Fregno(r) : fregno) -> flenbits = {
+function rF (rno : fregno) -> flenbits = {
+  let Fregno(r) = rno;
   assert(hartSupports(Ext_F));
   let v : fregtype =
     match r {
@@ -160,7 +163,8 @@ function rF (Fregno(r) : fregno) -> flenbits = {
   fregval_from_freg(v)
 }
 
-function wF (Fregno(r) : fregno, in_v : flenbits) -> unit = {
+function wF (rno : fregno, in_v : flenbits) -> unit = {
+  let Fregno(r) = rno;
   assert(hartSupports(Ext_F));
   let v = fregval_into_freg(in_v);
   match r {
@@ -202,9 +206,10 @@ function wF (Fregno(r) : fregno, in_v : flenbits) -> unit = {
   dirty_fd_context();
 }
 
-function rF_bits(Fregidx(i) : fregidx) -> flenbits = rF(Fregno(unsigned(i)))
+function rF_bits(fi : fregidx) -> flenbits = { let Fregidx(i) = fi; rF(Fregno(unsigned(i))) }
 
-function wF_bits(Fregidx(i) : fregidx, data: flenbits) -> unit = {
+function wF_bits(fi : fregidx, data: flenbits) -> unit = {
+  let Fregidx(i) = fi;
   wF(Fregno(unsigned(i))) = data
 }
 

@@ -29,7 +29,10 @@ private mapping opst_code : seed_opst <-> bits(2) = {
 // seed register is read without also being written. This function is only
 // called once we know the CSR is being written, and all other access control
 // checks have been done.
-private function read_seed_csr() -> xlenbits = {
+// Not private: called from read_CSR in postlude/csr_end.sail now that
+// it's a consolidated plain function rather than a scattered clause
+// defined locally in this module (see csr_begin.sail).
+function read_seed_csr() -> xlenbits = {
   let reserved_bits : bits(6) = 0b000000;
   let custom_bits : bits(8) = 0x00;
   let seed : bits(16) = get_16_random_bits();
@@ -37,20 +40,11 @@ private function read_seed_csr() -> xlenbits = {
 }
 
 // Writes to the seed CSR are ignored
-private function write_seed_csr () -> xlenbits = zeros()
+// Not private: referenced from write_CSR in postlude/csr_end.sail now that
+// it's a consolidated plain function rather than a scattered clause defined
+// locally in this module (see csr_begin.sail).
+function write_seed_csr () -> xlenbits = zeros()
 
 // CSR mapping
 mapping clause csr_name_map = 0x015  <-> "seed"
-function clause is_CSR_accessible(0x015, priv, access_type) =
-  currentlyEnabled(Ext_Zkr) &
-  access_type != CSRRead &
-  (match priv {
-    Machine           => true,
-    User              => mseccfg[USEED] == 0b1,
-    Supervisor        => mseccfg[SSEED] == 0b1,
-    VirtualSupervisor => false,
-    VirtualUser       => false,
-  })
 
-function clause read_CSR(0x015) = read_seed_csr()
-function clause write_CSR(0x015, _value) = Ok(write_seed_csr())

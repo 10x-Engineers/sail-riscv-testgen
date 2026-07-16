@@ -33,16 +33,18 @@ newtype regidx = Regidx : bits(regidx_bit_width)  // uncompressed register ident
 newtype cregidx = Cregidx : bits(3) // identifiers in RVC instructions
 type csreg = bits(12)  // CSR addressing
 
-function regidx_offset(Regidx(r) : regidx, o : bits(regidx_bit_width)) -> regidx = Regidx(r + o)
-function regidx_offset_range(Regidx(r) : regidx, o : range(0, 31)) -> regidx = Regidx(r + o)
-function regidx_bits(Regidx(b) : regidx) -> bits(regidx_bit_width) = b
+// Destructured in the body, not the parameter list: see split_access_utils.sail
+// (is_aligned_paddr/is_aligned_vaddr) for why.
+function regidx_offset(ri : regidx, o : bits(regidx_bit_width)) -> regidx = { let Regidx(r) = ri; Regidx(r + o) }
+function regidx_offset_range(ri : regidx, o : range(0, 31)) -> regidx = { let Regidx(r) = ri; Regidx(r + o) }
+function regidx_bits(ri : regidx) -> bits(regidx_bit_width) = { let Regidx(b) = ri; b }
 overload operator + = { regidx_offset, regidx_offset_range }
 // register file indexing
 
 newtype regno = Regno : range(0, 2 ^ regidx_bit_width - 1)
 
 // mapping RVC register indices into normal indices
-function creg2reg_idx(Cregidx(i) : cregidx) -> regidx = Regidx(zero_extend(0b1 @ i))
+function creg2reg_idx(ci : cregidx) -> regidx = { let Cregidx(i) = ci; Regidx(zero_extend(0b1 @ i)) }
 
 // some architecture and ABI relevant register identifiers
 let zreg : regidx = Regidx(zero_extend(0b00)) // x0, zero register

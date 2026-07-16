@@ -40,7 +40,7 @@ private function legalize_mip(o : Minterrupts, v : xlenbits) -> Minterrupts = {
   ]
 }
 
-private function legalize_mie(o : Minterrupts, v : xlenbits) -> Minterrupts = {
+function legalize_mie(o : Minterrupts, v : xlenbits) -> Minterrupts = {
   let v = Mk_Minterrupts(v);
   [o with
     LCOFI = if currentlyEnabled(Ext_Sscofpmf) then v[LCOFI] else 0b0,
@@ -53,7 +53,7 @@ private function legalize_mie(o : Minterrupts, v : xlenbits) -> Minterrupts = {
   ]
 }
 
-private function legalize_mideleg(o : Minterrupts, v : xlenbits) -> Minterrupts = {
+function legalize_mideleg(o : Minterrupts, v : xlenbits) -> Minterrupts = {
   // M-mode interrupt delegation bits "should" be hardwired to 0.
   // TODO: Configuration options specifying whether M-mode interrupts
   // can be delegated.
@@ -86,7 +86,7 @@ bitfield Medeleg : bits(64) = {
   Fetch_Addr_Align  : 0
 }
 
-private function legalize_medeleg(_o : Medeleg, v : bits(64)) -> Medeleg = {
+function legalize_medeleg(_o : Medeleg, v : bits(64)) -> Medeleg = {
   // M-EnvCalls delegation is not supported
   [Mk_Medeleg(v) with MEnvCall = 0b0]
 }
@@ -120,11 +120,6 @@ mapping clause csr_name_map = 0x302  <-> "medeleg"
 mapping clause csr_name_map = 0x312  <-> "medelegh"
 mapping clause csr_name_map = 0x303  <-> "mideleg"
 
-function clause is_CSR_accessible(0x304, _, _) = true // mie
-function clause is_CSR_accessible(0x344, _, _) = true // mip
-function clause is_CSR_accessible(0x302, _, _) = currentlyEnabled(Ext_S) // medeleg
-function clause is_CSR_accessible(0x312, _, _) = currentlyEnabled(Ext_S) & xlen == 32 // medelegh
-function clause is_CSR_accessible(0x303, _, _) = currentlyEnabled(Ext_S) // mideleg
 
 enum XipReadType = {
   IncludePlatformInterrupts,
@@ -141,18 +136,7 @@ function write_mip(value : xlenbits) -> unit = {
   mip = legalize_mip(mip, value);
 }
 
-function clause read_CSR(0x304) = mie.bits
-function clause read_CSR(0x344) = read_mip(ExcludePlatformInterrupts).bits
-function clause read_CSR(0x302) = medeleg.bits[xlen - 1 .. 0]
-function clause read_CSR(0x312 if xlen == 32) = medeleg.bits[63 .. 32]
-function clause read_CSR(0x303) = mideleg.bits
 
-function clause write_CSR(0x304, value) = { mie = legalize_mie(mie, value); Ok(mie.bits) }
-function clause write_CSR(0x344, value) = { write_mip(value); Ok(read_mip(IncludePlatformInterrupts).bits) }
-function clause write_CSR((0x302, value) if xlen == 64) = { medeleg = legalize_medeleg(medeleg, value); Ok(medeleg.bits) }
-function clause write_CSR((0x302, value) if xlen == 32) = { medeleg = legalize_medeleg(medeleg, medeleg.bits[63 .. 32] @ value); Ok(medeleg.bits[31 .. 0]) }
-function clause write_CSR((0x312, value) if xlen == 32) = { medeleg = legalize_medeleg(medeleg, value @ medeleg.bits[31 .. 0]); Ok(medeleg.bits[63 .. 32]) }
-function clause write_CSR(0x303, value) = { mideleg = legalize_mideleg(mideleg, value); Ok(mideleg.bits) }
 
 bitfield Sinterrupts : xlenbits = {
   LCOFI : 13, // local-counter-overflow interrupts
@@ -177,7 +161,7 @@ private function lower_mip(m : Minterrupts, d : Minterrupts) -> Sinterrupts = {
 }
 
 // Provides the sie read view of mie (m) as delegated by mideleg (d).
-private function lower_mie(m : Minterrupts, d : Minterrupts) -> Sinterrupts = {
+function lower_mie(m : Minterrupts, d : Minterrupts) -> Sinterrupts = {
   let s : Sinterrupts = Mk_Sinterrupts(zeros());
 
   [s with
@@ -208,9 +192,6 @@ function write_sip(value : xlenbits) -> unit = {
 }
 
 mapping clause csr_name_map = 0x144  <-> "sip"
-function clause is_CSR_accessible(0x144, _, _) = currentlyEnabled(Ext_S) // sip
-function clause read_CSR(0x144) = read_sip(ExcludePlatformInterrupts).bits
-function clause write_CSR(0x144, value) = { write_sip(value); Ok(read_sip(IncludePlatformInterrupts).bits) }
 
 // sie
 // Returns the new value of mie from the previous mie (o) and the written sie (s) as delegated by mideleg (d).
@@ -223,11 +204,8 @@ private function lift_sie(o : Minterrupts, d : Minterrupts, s : Sinterrupts) -> 
   ]
 }
 
-private function legalize_sie(m : Minterrupts, d : Minterrupts, v : xlenbits) -> Minterrupts = {
+function legalize_sie(m : Minterrupts, d : Minterrupts, v : xlenbits) -> Minterrupts = {
   lift_sie(m, d, Mk_Sinterrupts(v))
 }
 
 mapping clause csr_name_map = 0x104  <-> "sie"
-function clause is_CSR_accessible(0x104, _, _) = currentlyEnabled(Ext_S) // sie
-function clause read_CSR(0x104) = lower_mie(mie, mideleg).bits
-function clause write_CSR(0x104, value) = { mie = legalize_sie(mie, mideleg, value); Ok(lower_mie(mie, mideleg).bits) }

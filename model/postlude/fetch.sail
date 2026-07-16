@@ -44,7 +44,12 @@ private function fetch_bytes forall 'n, 'n in {2, 4} . (fetch_start : xlenbits, 
   }
 }
 
-private function fetch() -> FetchResult = {
+// Not private: isla-testgen's calling convention for run_instruction_function
+// expects a unit -> unit step function that fetches its own instruction from
+// memory at PC (isla-testgen "places" the desired opcode there via the solver
+// before calling it, rather than passing it as a Sail-level argument) — see
+// isla_testgen_step in main/main.sail.
+function fetch() -> FetchResult = {
   // TODO: Add a parameter to try_step() to allow forcing the fetch result and use that instead.
 
   if get_config_rvfi()

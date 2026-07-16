@@ -99,7 +99,7 @@ function clause currentlyEnabled(Ext_Sstc) = hartSupports(Ext_Sstc)
 // unsetting C. If it returns true the write will have no effect.
 val ext_veto_disable_C : unit -> bool
 
-private function legalize_misa(m : Misa, v : xlenbits) -> Misa = {
+function legalize_misa(m : Misa, v : xlenbits) -> Misa = {
   let v = Mk_Misa(v);
   // Suppress updates to MISA if MISA is not writable or if by disabling C next PC would become misaligned or an extension vetoes
   if   not(sys_enable_writable_misa) | (v[C] == 0b0 & (nextPC[1] == 0b1 | ext_veto_disable_C()))
@@ -124,9 +124,6 @@ private function legalize_misa(m : Misa, v : xlenbits) -> Misa = {
 }
 
 mapping clause csr_name_map = 0x301  <-> "misa"
-function clause is_CSR_accessible(0x301, _, _) = true // misa
-function clause read_CSR(0x301) = misa.bits
-function clause write_CSR(0x301, value) = { misa = legalize_misa(misa, value); Ok(misa.bits) }
 
 // Are supervisor/user mode currently enabled? Although
 // unlikely and not currently supported by the model,
@@ -202,7 +199,7 @@ bitfield Mstatus : bits(64) = {
   SIE  : 1,
 }
 
-private function legalize_mstatus(o : Mstatus, v : bits(64)) -> Mstatus = {
+function legalize_mstatus(o : Mstatus, v : bits(64)) -> Mstatus = {
   // Populate all defined fields using the bits of v, stripping anything
   // that does not have a matching bitfield entry. The SD bits are handled
   // explicitly later depending on xlen.
@@ -270,15 +267,8 @@ register mstatus : Mstatus = {
 mapping clause csr_name_map = 0x300  <-> "mstatus"
 mapping clause csr_name_map = 0x310  <-> "mstatush"
 
-function clause is_CSR_accessible(0x300, _, _) = true // mstatus
-function clause is_CSR_accessible(0x310, _, _) = xlen == 32 // mstatush
 
-function clause read_CSR(0x300) = mstatus.bits[xlen - 1 .. 0]
-function clause read_CSR(0x310 if xlen == 32) = mstatus.bits[63 .. 32]
 
-function clause write_CSR((0x300, value) if xlen == 64) = { mstatus = legalize_mstatus(mstatus, value); Ok(mstatus.bits) }
-function clause write_CSR((0x300, value) if xlen == 32) = { mstatus = legalize_mstatus(mstatus, mstatus.bits[63 .. 32] @ value); Ok(mstatus.bits[31 .. 0]) }
-function clause write_CSR((0x310, value) if xlen == 32) = { mstatus = legalize_mstatus(mstatus, value @ mstatus.bits[31 .. 0]); Ok(mstatus.bits[63 .. 32]) }
 
 // architecture and extension checks
 
@@ -310,7 +300,7 @@ bitfield Seccfg : bits(64) = {
   USEED  : 8,
 }
 
-private function legalize_mseccfg(o : Seccfg, v : bits(64)) -> Seccfg = {
+function legalize_mseccfg(o : Seccfg, v : bits(64)) -> Seccfg = {
   let sseed_read_only_zero =
       (config extensions.Zkr.sseed_read_only_zero : bool)
     | not(currentlyEnabled(Ext_S))
@@ -335,24 +325,8 @@ mapping clause csr_name_map = 0x747  <-> "mseccfg"
 mapping clause csr_name_map = 0x757  <-> "mseccfgh"
 
 // "mseccfg exists if Zkr is implemented, or if it is required by other processor features."
-function clause is_CSR_accessible(0x747, _, _) = currentlyEnabled(Ext_Zkr) | hartSupports(Ext_Zicfilp) | currentlyEnabled(Ext_Smmpm) // mseccfg
-function clause is_CSR_accessible(0x757, _, _) = (currentlyEnabled(Ext_Zkr) | hartSupports(Ext_Zicfilp)) & xlen == 32 // mseccfgh
 
-function clause read_CSR(0x747) = mseccfg.bits[xlen - 1 .. 0]
-function clause read_CSR(0x757 if xlen == 32) = mseccfg.bits[63 .. 32]
 
-function clause write_CSR((0x747, value) if xlen == 32) = {
-  mseccfg = legalize_mseccfg(mseccfg, mseccfg.bits[63 .. 32] @ value);
-  Ok(mseccfg.bits[31 .. 0])
-}
-function clause write_CSR((0x747, value) if xlen == 64) = {
-  mseccfg = legalize_mseccfg(mseccfg, value);
-  Ok(mseccfg.bits)
-}
-function clause write_CSR((0x757, value) if xlen == 32) = {
-  mseccfg = legalize_mseccfg(mseccfg, value @ mseccfg.bits[31 .. 0]);
-  Ok(mseccfg.bits[63 .. 32])
-}
 
 
 // envcfg Resisters
@@ -407,7 +381,7 @@ private function legalize_xenvcfg_cbie(cbie : bits(2)) -> bits(2) = {
     }
 }
 
-private function legalize_menvcfg(o : MEnvcfg, v : bits(64)) -> MEnvcfg = {
+function legalize_menvcfg(o : MEnvcfg, v : bits(64)) -> MEnvcfg = {
   let v = Mk_MEnvcfg(v);
   [o with
     FIOM = if sys_enable_writable_fiom then v[FIOM] else 0b0,
@@ -424,7 +398,7 @@ private function legalize_menvcfg(o : MEnvcfg, v : bits(64)) -> MEnvcfg = {
   ]
 }
 
-private function legalize_senvcfg(o : SEnvcfg, v : bits(64)) -> SEnvcfg = {
+function legalize_senvcfg(o : SEnvcfg, v : bits(64)) -> SEnvcfg = {
   let v = Mk_SEnvcfg(v);
   [o with
     FIOM = if sys_enable_writable_fiom then v[FIOM] else 0b0,
@@ -446,7 +420,10 @@ private function legalize_senvcfg(o : SEnvcfg, v : bits(64)) -> SEnvcfg = {
 register menvcfg : MEnvcfg = legalize_menvcfg(Mk_MEnvcfg(zeros()), zeros())
 
 // This register is private to ensure that it is read using `read_senvcfg()`.
-private register senvcfg : SEnvcfg = legalize_senvcfg(Mk_SEnvcfg(zeros()), zeros())
+// Not private: referenced from write_CSR in postlude/csr_end.sail now that
+// it's a consolidated plain function rather than a scattered clause defined
+// locally in this module (see csr_begin.sail).
+register senvcfg : SEnvcfg = legalize_senvcfg(Mk_SEnvcfg(zeros()), zeros())
 
 // "When menvcfg.SSE is 0, the henvcfg.SSE and senvcfg.SSE fields are read-only zero."
 // This function should be used for any read of the `senvcfg` CSR that includes the SSE bit.
@@ -458,21 +435,11 @@ mapping clause csr_name_map = 0x30A  <-> "menvcfg"
 mapping clause csr_name_map = 0x31A  <-> "menvcfgh"
 mapping clause csr_name_map = 0x10A  <-> "senvcfg"
 
-function clause is_CSR_accessible(0x30A, _, _) = currentlyEnabled(Ext_U) // menvcfg
-function clause is_CSR_accessible(0x31A, _, _) = currentlyEnabled(Ext_U) & (xlen == 32) // menvcfgh
 
 // This should ideally also check `xstateen.ENVCFG`, but due to module
 // interdependency issues, that is handled by `stateen_allows_CSR_access`.
-function clause is_CSR_accessible(0x10A, _, _) = currentlyEnabled(Ext_S) // senvcfg
 
-function clause read_CSR(0x30A) = menvcfg.bits[xlen - 1 .. 0]
-function clause read_CSR(0x31A if xlen == 32) = menvcfg.bits[63 .. 32]
-function clause read_CSR(0x10A) = read_senvcfg().bits[xlen - 1 .. 0]
 
-function clause write_CSR((0x30A, value) if xlen == 32) = { menvcfg = legalize_menvcfg(menvcfg, menvcfg.bits[63 .. 32] @ value); Ok(menvcfg.bits[31 .. 0]) }
-function clause write_CSR((0x30A, value) if xlen == 64) = { menvcfg = legalize_menvcfg(menvcfg, value); Ok(menvcfg.bits) }
-function clause write_CSR((0x31A, value) if xlen == 32) = { menvcfg = legalize_menvcfg(menvcfg, value @ menvcfg.bits[31 .. 0]); Ok(menvcfg.bits[63 .. 32]) }
-function clause write_CSR(0x10A, value) = { senvcfg = legalize_senvcfg(senvcfg, zero_extend(value)); Ok(read_senvcfg().bits[xlen - 1 .. 0]) }
 
 // Return whether or not FIOM is currently active, based on the current
 // privilege and the menvcfg/senvcfg settings. This means that I/O fences
@@ -533,9 +500,6 @@ bitfield Mcause : xlenbits = {
 }
 register mcause : Mcause
 mapping clause csr_name_map = 0x342  <-> "mcause"
-function clause is_CSR_accessible(0x342, _, _) = true // mcause
-function clause read_CSR(0x342) = mcause.bits
-function clause write_CSR(0x342, value) = { mcause.bits = value; Ok(mcause.bits) }
 
 // Interpreting the trap-vector address
 function tvec_addr(m : Mtvec, c : Mcause) -> option(xlenbits) = {
@@ -580,14 +544,8 @@ register mscratch : xlenbits
 mapping clause csr_name_map = 0x343  <-> "mtval"
 mapping clause csr_name_map = 0x340  <-> "mscratch"
 
-function clause is_CSR_accessible(0x343, _, _) = true // mtval
-function clause is_CSR_accessible(0x340, _, _) = true // mscratch
 
-function clause read_CSR(0x343) = mtval
-function clause read_CSR(0x340) = mscratch
 
-function clause write_CSR(0x343, value) = { mtval = value; Ok(mtval) }
-function clause write_CSR(0x340, value) = { mscratch = value; Ok(mscratch) }
 
 // counters
 
@@ -604,14 +562,11 @@ function clause currentlyEnabled(Ext_Sscounterenw) = hartSupports(Ext_Sscountere
 let sys_scounteren_writable_bits : bits(32) = config base.scounteren_writable_bits
 
 // scounteren
-private function legalize_scounteren(_c : Counteren, v : xlenbits) -> Counteren =
+function legalize_scounteren(_c : Counteren, v : xlenbits) -> Counteren =
   Mk_Counteren(v[31 .. 0] & sys_scounteren_writable_bits)
 
 register scounteren : Counteren
 mapping clause csr_name_map = 0x106  <-> "scounteren"
-function clause is_CSR_accessible(0x106, _, _) = currentlyEnabled(Ext_S) // scounteren
-function clause read_CSR(0x106) = zero_extend(scounteren.bits)
-function clause write_CSR(0x106, value) = { scounteren = legalize_scounteren(scounteren, value); Ok(zero_extend(scounteren.bits)) }
 
 // Which bits of `mcounteren` are writable.
 let sys_mcounteren_writable_bits : bits(32) = config base.mcounteren_writable_bits
@@ -623,9 +578,6 @@ function legalize_mcounteren(_c : Counteren, v : xlenbits) -> Counteren = {
 
 register mcounteren : Counteren
 mapping clause csr_name_map = 0x306  <-> "mcounteren"
-function clause is_CSR_accessible(0x306, _, _) = currentlyEnabled(Ext_U) // mcounteren
-function clause read_CSR(0x306) = zero_extend(mcounteren.bits)
-function clause write_CSR(0x306, value) = { mcounteren = legalize_mcounteren(mcounteren, value); Ok(zero_extend(mcounteren.bits)) }
 
 
 // mcountinhibit
@@ -635,7 +587,7 @@ bitfield Counterin : bits(32) = {
   CY : 0
 }
 
-private function legalize_mcountinhibit(_c : Counterin, v : xlenbits) -> Counterin = {
+function legalize_mcountinhibit(_c : Counterin, v : xlenbits) -> Counterin = {
   // Note the 0 in 0b101 is because the mtimer counter can't be paused.
   let supported_counters = sys_writable_hpm_counters[31 .. 3] @ 0b101;
   Mk_Counterin(v[31 .. 0] & supported_counters)
@@ -643,9 +595,6 @@ private function legalize_mcountinhibit(_c : Counterin, v : xlenbits) -> Counter
 
 register mcountinhibit : Counterin
 mapping clause csr_name_map = 0x320  <-> "mcountinhibit"
-function clause is_CSR_accessible(0x320, _, _) = true // mcountinhibit
-function clause read_CSR(0x320) = zero_extend(mcountinhibit.bits)
-function clause write_CSR(0x320, value) = { mcountinhibit = legalize_mcountinhibit(mcountinhibit, value); Ok(zero_extend(mcountinhibit.bits)) }
 
 register mcycle : bits(64)
 register mtime : bits(64)
@@ -679,17 +628,7 @@ mapping clause csr_name_map = 0xF13  <-> "mimpid"
 mapping clause csr_name_map = 0xF14  <-> "mhartid"
 mapping clause csr_name_map = 0xF15  <-> "mconfigptr"
 
-function clause is_CSR_accessible(0xf11, _, _) = true // mvendorid
-function clause is_CSR_accessible(0xf12, _, _) = true // marchdid
-function clause is_CSR_accessible(0xf13, _, _) = true // mimpid
-function clause is_CSR_accessible(0xf14, _, _) = true // mhartid
-function clause is_CSR_accessible(0xf15, _, _) = true // mconfigptr
 
-function clause read_CSR(0xF11) = zero_extend(mvendorid)
-function clause read_CSR(0xF12) = marchid
-function clause read_CSR(0xF13) = mimpid
-function clause read_CSR(0xF14) = mhartid
-function clause read_CSR(0xF15) = mconfigptr
 
 // S-mode registers
 
@@ -711,7 +650,7 @@ bitfield Sstatus : bits(64) = {
 }
 // sstatus is a view of mstatus, so there is no register defined.
 
-private function lower_mstatus(m : Mstatus) -> Sstatus = {
+function lower_mstatus(m : Mstatus) -> Sstatus = {
   let s = Mk_Sstatus(zeros());
 
   [s with
@@ -750,14 +689,11 @@ private function lift_sstatus(m : Mstatus, s : Sstatus) -> Mstatus = {
   ]
 }
 
-private function legalize_sstatus(m : Mstatus, v : xlenbits) -> Mstatus = {
+function legalize_sstatus(m : Mstatus, v : xlenbits) -> Mstatus = {
   legalize_mstatus(m, lift_sstatus(m, Mk_Sstatus(zero_extend(v))).bits)
 }
 
 mapping clause csr_name_map = 0x100  <-> "sstatus"
-function clause is_CSR_accessible(0x100, _, _) = currentlyEnabled(Ext_S) // sstatus
-function clause read_CSR(0x100) = lower_mstatus(mstatus).bits[xlen - 1 .. 0]
-function clause write_CSR(0x100, value) = { mstatus = legalize_sstatus(mstatus, value); Ok(lower_mstatus(mstatus).bits[xlen - 1 .. 0]) }
 
 // other non-VM related supervisor state
 register stvec    : Mtvec
@@ -770,17 +706,8 @@ mapping clause csr_name_map = 0x140  <-> "sscratch"
 mapping clause csr_name_map = 0x142  <-> "scause"
 mapping clause csr_name_map = 0x143  <-> "stval"
 
-function clause is_CSR_accessible(0x140, _, _) = currentlyEnabled(Ext_S) // sscratch
-function clause is_CSR_accessible(0x142, _, _) = currentlyEnabled(Ext_S) // scause
-function clause is_CSR_accessible(0x143, _, _) = currentlyEnabled(Ext_S) // stval
 
-function clause read_CSR(0x140) = sscratch
-function clause read_CSR(0x142) = scause.bits
-function clause read_CSR(0x143) = stval
 
-function clause write_CSR(0x140, value) = { sscratch = value; Ok(sscratch) }
-function clause write_CSR(0x142, value) = { scause.bits = value; Ok(scause.bits) }
-function clause write_CSR(0x143, value) = { stval = value; Ok(stval) }
 
 //
 // S-mode address translation and protection (satp) layout.
@@ -840,9 +767,6 @@ mapping clause csr_name_map = 0x7a1  <-> "tdata1"
 mapping clause csr_name_map = 0x7a2  <-> "tdata2"
 mapping clause csr_name_map = 0x7a3  <-> "tdata3"
 
-function clause is_CSR_accessible(0x7a0, _, _) = true
-function clause read_CSR(0x7a0) = ~(tselect)  // this indicates we don't have any trigger support
-function clause write_CSR(0x7a0, value) = { tselect = value; Ok(tselect) }
 
 //
 // Entropy Source - Platform access to random bits.

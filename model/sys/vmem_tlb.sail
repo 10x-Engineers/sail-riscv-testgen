@@ -82,7 +82,7 @@ type tlb_index_range = range(0, num_tlb_entries - 1)
 private register tlb : vector(num_tlb_entries, option(TLB_Entry)) = vector_init(None())
 
 val tlb_add_callback = pure {cpp: "tlb_add_callback"} : (vector(num_tlb_entries, option(TLB_Entry)), range(0, num_tlb_entries)) -> unit
-function tlb_add_callback(_) = ()
+function tlb_add_callback(_tlb, _idx) = ()
 
 val tlb_flush_begin_callback = pure {cpp: "tlb_flush_begin_callback"} : unit -> unit
 function tlb_flush_begin_callback(_) = ()

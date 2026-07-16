@@ -11,7 +11,8 @@ let SIG_VERSION_OFFSET = 0
 let SIG_PLATFORM_OFFSET = 4
 
 private val sig_load : forall 'n, 0 < 'n <= max_mem_access . (MemoryAccessType(mem_payload), physaddr, int('n)) -> MemoryOpResult(bits(8 * 'n))
-function sig_load(access, Physaddr(paddr), width) = {
+function sig_load(access, pa, width) = {
+  let Physaddr(paddr) = pa;
   // Version of this MMIO device (1.0 currently).
   // This follows semver.
   let VERSION = 0x00010000;
@@ -28,7 +29,8 @@ function sig_load(access, Physaddr(paddr), width) = {
 }
 
 private val sig_store : forall 'n, 0 < 'n <= max_mem_access . (physaddr, int('n), bits(8 * 'n)) -> MemoryOpResult(bool)
-function sig_store(Physaddr(paddr), width, data) = {
+function sig_store(pa, width, data) = {
+  let Physaddr(paddr) = pa;
   if width != 4 | paddr[1 .. 0] != zeros()
   then Err(E_SAMO_Access_Fault())
   else {

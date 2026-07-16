@@ -41,23 +41,19 @@ mapping clause csr_name_map = 0x73F  <-> "mhpmevent31h"
 
 mapping clause csr_name_map = 0xDA0  <-> "scountovf"
 
-private function read_mhpmeventh(index : hpmidx) -> bits(32) = mhpmevent[index].bits[63 .. 32]
+function read_mhpmeventh(index : hpmidx) -> bits(32) = mhpmevent[index].bits[63 .. 32]
 
-private function write_mhpmeventh(index : hpmidx, value : bits(32)) -> unit =
+function write_mhpmeventh(index : hpmidx, value : bits(32)) -> unit =
   if sys_writable_hpm_counters[index] == 0b1 then
   mhpmevent[index] = legalize_hpmevent(Mk_HpmEvent(value @ mhpmevent[index].bits[31 .. 0]))
 
 // mhpmevent3..31h
-function clause is_CSR_accessible((0b0111001 /* 0x720 */ @ index : bits(5), _, _) if unsigned(index) >= 3) = currentlyEnabled(Ext_Sscofpmf) & (xlen == 32)
-function clause read_CSR(0b0111001 /* 0x720 */ @ index : bits(5) if xlen == 32 & unsigned(index) >= 3) = read_mhpmeventh(hpmidx_from_bits(index))
-function clause write_CSR((0b0111001 /* 0x720 */ @ index : bits(5), value) if xlen == 32 & unsigned(index) >= 3) = {
-  let index = hpmidx_from_bits(index);
-  write_mhpmeventh(index, value);
-  Ok(read_mhpmeventh(index))
-}
 
 // scountovf collates the OF (overflow) bit for each event.
-private function get_scountovf(priv : Privilege) -> bits(32) = {
+// Not private: called from read_CSR in postlude/csr_end.sail now that
+// it's a consolidated plain function rather than a scattered clause
+// defined locally in this module (see csr_begin.sail).
+function get_scountovf(priv : Privilege) -> bits(32) = {
   let overflow =
     mhpmevent[31][OF] @ mhpmevent[30][OF] @ mhpmevent[29][OF] @ mhpmevent[28][OF] @
     mhpmevent[27][OF] @ mhpmevent[26][OF] @ mhpmevent[25][OF] @ mhpmevent[24][OF] @
@@ -78,11 +74,8 @@ private function get_scountovf(priv : Privilege) -> bits(32) = {
 }
 
 // scountovf
-function clause is_CSR_accessible(0xDA0, _, _) =
-  currentlyEnabled(Ext_Sscofpmf) & currentlyEnabled(Ext_S)
 // TODO: when Smcdeleg/Ssccfg is implemented, extend to:
 //   & not(p == VirtualSupervisor & currentlyEnabled(Ext_Smcdeleg)
 //   & currentlyEnabled(Ext_Ssccfg) & menvcfg[CDE] == 0b1)
 
-function clause read_CSR(0xDA0) = zero_extend(get_scountovf(cur_privilege))
 // scountovf is read-only.
