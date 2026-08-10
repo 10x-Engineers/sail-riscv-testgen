@@ -139,8 +139,12 @@ private function check_PTE_permission(
   let pte_X = bit_to_bool(pte_flags[X]);
 
   // Since we assume a valid PTE: Writable pages must be readable. Write-only
-  // pages are reserved.
-  assert(pte_W ==> pte_R);
+  // pages are reserved, with one exception -- R=0, W=1, X=0 encodes a shadow
+  // stack (SS) page, which `pte_is_invalid` admits as valid when menvcfg.SSE=1.
+  // That carve-out has to be repeated here: without it every valid SS page
+  // trips this assertion, and the SS handling further down is unreachable.
+  let pte_is_ss = not(pte_R) & pte_W & not(pte_X) & bit_to_bool(menvcfg[SSE]);
+  assert(pte_W ==> (pte_R | pte_is_ss));
 
   // Step 6 of VATP (see vmem.sail).
   let priv_ok : bool = match priv {
@@ -194,6 +198,12 @@ private function check_PTE_permission(
 
     };
     if not(shadow_stack_ok) then return PTE_Check_Failure((), PTE_No_Access());
+    // The match above is exhaustive over access types and is the complete
+    // permission rule for an SS page, so return here rather than falling
+    // through to step 8. Step 8 asks for `pte_W & pte_R` on an atomic, and an
+    // SS page is W=1/R=0 by definition -- it would reject every access this
+    // branch just permitted, including the SSAMOSWAP the encoding exists for.
+    return PTE_Check_Success(());
   } else if is_shadow_stack_access(access) then {
     // "Should a shadow stack instruction access a page that is not designated
     // as a shadow stack page and is not marked as read-only (pte.xwr=001), a
